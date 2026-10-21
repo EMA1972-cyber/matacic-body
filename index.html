@@ -1014,7 +1014,7 @@
   // ============================================================
   //  KONFIGURATION
   // ============================================================
-  const BUILD = '2026-09-29 21:35';   // bei jedem Deploy hochsetzen
+  const BUILD = '2026-10-21 10:50';   // bei jedem Deploy hochsetzen
   const SUPABASE_URL = 'https://atzcaxahulifnuvwxcpa.supabase.co';
 
   // ⬇⬇⬇  HIER DEINEN PUBLISHABLE KEY EINSETZEN  ⬇⬇⬇
@@ -2661,6 +2661,15 @@
       return;
     }
 
+    // Uhrzeit des letzten Whoop-Syncs: bis dahin reicht der "Umsatz bisher".
+    // updated_at wird bei jedem stuendlichen whoop-sync neu geschrieben.
+    // Die Reststunden unten rechnen dagegen ab JETZT — bei aelteren Daten
+    // klaffen beide also auseinander, genau das macht der Zeitstempel sichtbar.
+    const standD = w.updated_at ? new Date(w.updated_at) : null;
+    const stand  = standD && !isNaN(standD)
+      ? standD.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      : '';
+
     const prognose = Math.round(bisher + rest_h * KCAL_STD);
     const ziel     = prognose - DEFICIT;
     const rest     = ziel - gegessen;
@@ -2695,7 +2704,8 @@
       + '</div>'
       + '<div style="text-align:center; font-size:0.55rem; color:' + COL_MUTED
       + '; margin-top:4px;">'
-      + 'gegessen ' + fmt(gegessen) + ' · Umsatz bisher ' + fmt(bisher) + '</div>'
+      + 'gegessen ' + fmt(gegessen) + ' · Umsatz bisher ' + fmt(bisher)
+      + (stand ? ' (Stand ' + stand + ')' : '') + '</div>'
       + '<div style="text-align:center; font-size:0.55rem; color:' + COL_MUTED
       + '; margin-top:2px;">'
       + 'Prognose ' + fmt(prognose) + ' (noch '
