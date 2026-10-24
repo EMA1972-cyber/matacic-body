@@ -1014,7 +1014,7 @@
   // ============================================================
   //  KONFIGURATION
   // ============================================================
-  const BUILD = '2026-10-24 07:50';   // bei jedem Deploy hochsetzen
+  const BUILD = '2026-10-24 09:10';   // bei jedem Deploy hochsetzen
   const SUPABASE_URL = 'https://atzcaxahulifnuvwxcpa.supabase.co';
 
   // ⬇⬇⬇  HIER DEINEN PUBLISHABLE KEY EINSETZEN  ⬇⬇⬇
@@ -2657,7 +2657,7 @@
     // 23:58 statt 21:45) — alles, was bis dahin an Umsatz dazukommt, kennt
     // die Prognose nicht. Mit festem Zeitpunkt ist die Rechnung nachvollziehbar:
     // wer spaeter ins Bett geht, hat pro Stunde ca. 80 kcal mehr Umsatz.
-    const SCHLAF_UHR = '21:30';
+    const SCHLAF_UHR = '22:00';
     const [sH, sM] = SCHLAF_UHR.split(':').map(Number);
     const ende = new Date(); ende.setHours(sH, sM, 0, 0);
     const rest_h = Math.max(0, (ende.getTime() - Date.now()) / 3600000);
