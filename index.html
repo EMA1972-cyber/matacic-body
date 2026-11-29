@@ -780,7 +780,7 @@
 
 <header>
   <h1>Body Tracking</h1>
-  <p id="goalHeadline">ZIEL: 90 KG · BMI &lt; 27,5 · 15,0 KG FETT</p>
+  <p id="goalHeadline">ZIEL: 87,5 KG · 12,0 KG FETT · MUSKEL ≥ 71,5 KG</p>
   <button class="refresh-btn" onclick="manualSync()" title="Daten aktualisieren">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M23 4v6h-6"/>
@@ -903,9 +903,9 @@
         <div class="summary-unit">KG</div>
       </div>
       <div class="summary-item">
-        <div class="summary-sub">BMI</div>
-        <div class="delta-val" id="d-bmi-goal">—</div>
-        <div class="summary-unit">PUNKTE</div>
+        <div class="summary-sub">Muskel Ø14T</div>
+        <div class="delta-val" id="d-muscle-goal">—</div>
+        <div class="summary-unit">KG ÜBER BODEN</div>
       </div>
       <div class="summary-item">
         <div class="summary-sub">Fett</div>
@@ -916,8 +916,8 @@
     <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
       <div class="progress-label"><span>Gewicht <span class="pb-range" id="pb-w-range">—</span></span><span id="pb-w-lbl">—</span></div>
       <div class="progress-bar-bg"><div class="progress-bar-fill bar-weight" id="pb-weight" style="width:0%"></div></div>
-      <div class="progress-label" style="margin-top:10px"><span>BMI <span class="pb-range" id="pb-bmi-range">—</span></span><span id="pb-bmi-lbl">—</span></div>
-      <div class="progress-bar-bg"><div class="progress-bar-fill bar-weight" id="pb-bmi" style="width:0%"></div></div>
+      <div class="progress-label" style="margin-top:10px"><span>Muskel halten <span class="pb-range" id="pb-m-range">—</span></span><span id="pb-m-lbl">—</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill bar-weight" id="pb-muscle" style="width:0%"></div></div>
       <div class="progress-label" style="margin-top:10px"><span>Fett KG <span class="pb-range" id="pb-a-range">—</span></span><span id="pb-a-lbl">—</span></div>
       <div class="progress-bar-bg" style="margin-bottom:0"><div class="progress-bar-fill bar-weight" id="pb-absfat" style="width:0%"></div></div>
     </div>
@@ -1014,7 +1014,7 @@
   // ============================================================
   //  KONFIGURATION
   // ============================================================
-  const BUILD = '2026-11-27 16:35';   // bei jedem Deploy hochsetzen
+  const BUILD = '2026-11-29 07:45';   // bei jedem Deploy hochsetzen
   const SUPABASE_URL = 'https://atzcaxahulifnuvwxcpa.supabase.co';
 
   // ⬇⬇⬇  HIER DEINEN PUBLISHABLE KEY EINSETZEN  ⬇⬇⬇
@@ -1025,7 +1025,9 @@
   const SUPABASE_KEY = 'sb_publishable_ho5Ih_MBjebHsY2qztgS3Q_f4qEX2y4';
   // ⬆⬆⬆ ------------------------------------------ ⬆⬆⬆
 
-  const GOAL = { weight: 90, fat: 10, absfat: 15, bmi: 27.5 };
+  // Ziele seit 29.11.2026 (vorher 90 kg / BMI < 27,5 / 15 kg Fett — erreicht)
+  // muscle = Untergrenze fuer den 14-Tage-Schnitt der Muskelmasse
+  const GOAL = { weight: 87.5, fat: 10, absfat: 12, muscle: 71.5 };
 
   // Untergrenze des Eiweiss-Korridors (130-150 g). Im Defizit und mit
   // 54 Jahren bewusst hoeher angesetzt als die frueheren 110-130 g:
@@ -1034,9 +1036,8 @@
   (function () {
     const el = document.getElementById('goalHeadline');
     if (el) {
-      const bmiTxt = GOAL.bmi.toFixed(1).replace('.', ',');
-      const fatTxt = GOAL.absfat.toFixed(1).replace('.', ',');
-      el.innerHTML = 'ZIEL: ' + GOAL.weight + ' KG · BMI &lt; ' + bmiTxt + ' · ' + fatTxt + ' KG FETT';
+      const c = v => v.toFixed(1).replace('.', ',');
+      el.innerHTML = 'ZIEL: ' + c(GOAL.weight) + ' KG · ' + c(GOAL.absfat) + ' KG FETT · MUSKEL ≥ ' + c(GOAL.muscle) + ' KG';
     }
   })();
 
@@ -1308,14 +1309,21 @@
     gwEl.textContent = (gwVal > 0 ? '−' : '✓ ') + fmt(Math.abs(gwVal));
     gwEl.className = 'delta-val ' + (gwVal <= 0 ? 'good' : 'neutral');
 
-    // BMI Delta
-    const HEIGHT_M2 = 1.84;
-    const curBmi = latest.weight / (HEIGHT_M2 * HEIGHT_M2);
-    const bmgEl = document.getElementById('d-bmi-goal');
-    const bmiDelta = curBmi - GOAL.bmi;
-    if (bmgEl) {
-      bmgEl.textContent = (bmiDelta > 0 ? '−' : '✓ ') + Math.abs(bmiDelta).toFixed(1).replace('.', ',');
-      bmgEl.className = 'delta-val ' + (bmiDelta <= 0 ? 'good' : 'neutral');
+    // Muskel-Untergrenze: 14-Tage-Schnitt (glaettet Wasser-Schwankungen der Waage)
+    const t14 = new Date(latest.date); t14.setDate(t14.getDate() - 13);
+    const von14 = t14.toISOString().slice(0, 10);
+    const m14 = data.filter(r => r.date >= von14 && r.date <= latest.date
+                              && r.muscle !== null && !MESS_FEHLER.includes(r.date))
+                    .map(r => r.muscle);
+    const muscleAvg = m14.length ? m14.reduce((a, b) => a + b, 0) / m14.length : null;
+    const mgEl = document.getElementById('d-muscle-goal');
+    if (mgEl) {
+      if (muscleAvg === null) { mgEl.textContent = '—'; mgEl.className = 'delta-val neutral'; }
+      else {
+        const md = muscleAvg - GOAL.muscle;
+        mgEl.textContent = (md >= 0 ? '✓ +' : '−') + fmt(Math.abs(md));
+        mgEl.className = 'delta-val ' + (md >= 0 ? 'good' : 'bad');
+      }
     }
 
     const gaEl = document.getElementById('d-absfat-goal');
@@ -1330,23 +1338,29 @@
       return Math.min(100, Math.max(0, (done / total * 100)));
     }
 
-    const startBmi = START.weight / (HEIGHT_M2 * HEIGHT_M2);
     const pw  = barPct(latest.weight, START.weight, GOAL.weight);
-    const pb  = barPct(curBmi, startBmi, GOAL.bmi);
+    // Muskel ist eine Untergrenze: 100 % = gehalten. Darunter schrumpft der
+    // Balken (1 kg unter der Grenze = 0 %) und wird rot.
+    const pm  = muscleAvg === null ? 0
+              : Math.max(0, Math.min(100, 100 + (muscleAvg - GOAL.muscle) * 100));
     const pa  = barPct(latestAbsfat, START.absfat, GOAL.absfat);
 
     document.getElementById('pb-weight').style.width = pw + '%';
-    document.getElementById('pb-bmi').style.width    = pb + '%';
+    const pmEl = document.getElementById('pb-muscle');
+    pmEl.style.width = pm + '%';
+    pmEl.style.background = (muscleAvg !== null && muscleAvg < GOAL.muscle)
+      ? 'linear-gradient(90deg, #e06030, #d63b3b)' : '';
     document.getElementById('pb-absfat').style.width = pa + '%';
 
     document.getElementById('pb-w-lbl').textContent   = Math.round(pw) + '%';
-    document.getElementById('pb-bmi-lbl').textContent = Math.round(pb) + '%';
+    document.getElementById('pb-m-lbl').textContent   = muscleAvg === null ? '—'
+      : (muscleAvg >= GOAL.muscle ? 'gehalten ✓' : 'unterschritten');
     document.getElementById('pb-a-lbl').textContent   = Math.round(pa) + '%';
 
     document.getElementById('pb-w-range').textContent =
       fmt(START.weight) + ' → ' + GOAL.weight + ' kg';
-    document.getElementById('pb-bmi-range').textContent =
-      startBmi.toFixed(1).replace('.', ',') + ' → ' + GOAL.bmi.toString().replace('.', ',');
+    document.getElementById('pb-m-range').textContent =
+      'Ø14T ' + (muscleAvg === null ? '—' : fmt(muscleAvg)) + ' ≥ ' + fmt(GOAL.muscle) + ' kg';
     document.getElementById('pb-a-range').textContent =
       fmt(START.absfat) + ' → ' + GOAL.absfat + ' kg';
 
